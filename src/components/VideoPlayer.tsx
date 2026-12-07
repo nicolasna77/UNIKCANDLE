@@ -25,6 +25,39 @@ export function VideoPlayer({
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
+  const [autoMuted, setAutoMuted] = useState(false);
+
+  // Lecture automatique : on tente avec le son, sinon on retombe en muet
+  // (politique autoplay des navigateurs) et on réactive le son au premier geste.
+  useEffect(() => {
+    if (!autoPlay) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    let cleanupGesture: (() => void) | undefined;
+
+    video.muted = false;
+    video.play().catch(() => {
+      video.muted = true;
+      setIsMuted(true);
+      setAutoMuted(true);
+      video.play().catch(() => {});
+
+      const unmute = () => {
+        video.muted = false;
+        setIsMuted(false);
+        setAutoMuted(false);
+        if (video.paused) video.play().catch(() => {});
+        cleanupGesture?.();
+      };
+      const events = ["pointerdown", "touchend", "keydown"] as const;
+      events.forEach((e) => document.addEventListener(e, unmute, { once: true }));
+      cleanupGesture = () =>
+        events.forEach((e) => document.removeEventListener(e, unmute));
+    });
+
+    return () => cleanupGesture?.();
+  }, [autoPlay, videoUrl]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -102,7 +135,6 @@ export function VideoPlayer({
       <video
         ref={videoRef}
         src={videoUrl}
-        autoPlay={autoPlay}
         loop={loop}
         playsInline
         className="w-full aspect-video object-contain"
@@ -165,6 +197,23 @@ export function VideoPlayer({
           </div>
         </div>
       </div>
+
+      {/* Son coupé par le navigateur : invitation à l'activer */}
+      {autoMuted && isPlaying && (
+        <button
+          onClick={() => {
+            const video = videoRef.current;
+            if (!video) return;
+            video.muted = false;
+            setIsMuted(false);
+            setAutoMuted(false);
+          }}
+          className="absolute top-3 left-3 flex items-center gap-2 bg-black/70 backdrop-blur-sm text-white text-xs font-medium px-3 py-2 rounded-full shadow-lg animate-pulse"
+        >
+          <VolumeX className="h-4 w-4" />
+          Touchez pour activer le son
+        </button>
+      )}
 
       {/* Center play button when paused */}
       {!isPlaying && (

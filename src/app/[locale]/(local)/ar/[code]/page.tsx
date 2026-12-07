@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Loading from "@/components/loading";
 import { Card } from "@/components/ui/card";
 import { Video, AlertCircle, Mic, Play, Pause, MessageCircle, Volume2, RotateCcw } from "lucide-react";
@@ -26,11 +26,39 @@ const VideoPlayer = dynamic(
   }
 );
 
-function AudioPlayer({ src }: { src: string }) {
+function AudioPlayer({ src, autoPlay = false }: { src: string; autoPlay?: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [waitingGesture, setWaitingGesture] = useState(false);
+
+  // Lecture automatique à l'ouverture. Si le navigateur la bloque,
+  // on lance la lecture au premier toucher de l'écran.
+  useEffect(() => {
+    if (!autoPlay) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    let cleanupGesture: (() => void) | undefined;
+
+    audio.play().catch(() => {
+      setWaitingGesture(true);
+      const start = (e: Event) => {
+        cleanupGesture?.();
+        setWaitingGesture(false);
+        // Si le geste vise le bouton play, on le laisse gérer la lecture
+        if ((e.target as Element | null)?.closest?.("[data-audio-toggle]")) return;
+        audio.play().catch(() => {});
+      };
+      const events = ["pointerdown", "touchend", "keydown"] as const;
+      events.forEach((e) => document.addEventListener(e, start, { once: true }));
+      cleanupGesture = () =>
+        events.forEach((e) => document.removeEventListener(e, start));
+    });
+
+    return () => cleanupGesture?.();
+  }, [autoPlay, src]);
 
   const togglePlay = () => {
     const audio = audioRef.current;
@@ -70,8 +98,9 @@ function AudioPlayer({ src }: { src: string }) {
 
       {/* Bouton play/pause principal */}
       <button
+        data-audio-toggle
         onClick={togglePlay}
-        className="flex items-center justify-center w-20 h-20 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 active:scale-95 transition-transform"
+        className={`flex items-center justify-center w-20 h-20 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 active:scale-95 transition-transform ${waitingGesture ? "animate-pulse" : ""}`}
         aria-label={isPlaying ? "Pause" : "Lecture"}
       >
         {isPlaying ? (
@@ -80,6 +109,12 @@ function AudioPlayer({ src }: { src: string }) {
           <Play className="w-9 h-9 ml-1" />
         )}
       </button>
+
+      {waitingGesture && (
+        <p className="text-sm text-muted-foreground">
+          Touchez l&apos;écran pour écouter votre message
+        </p>
+      )}
 
       {/* Barre de progression */}
       <div className="w-full space-y-1">
@@ -252,16 +287,10 @@ export default function ARPage() {
 
                 <VideoPlayer
                   videoUrl={data.videoUrl}
-                  autoPlay={false}
+                  autoPlay
                   loop={false}
                   className="w-full rounded-xl"
                 />
-
-                <div className="bg-primary/10 border border-primary/20 rounded-xl p-4">
-                  <p className="text-primary-foreground text-xs sm:text-sm leading-relaxed">
-                    💡 Appuyez sur play pour regarder le message qui vous a été laissé.
-                  </p>
-                </div>
               </div>
             )}
 
@@ -276,7 +305,7 @@ export default function ARPage() {
                     Message audio
                   </h3>
                 </div>
-                <AudioPlayer src={data.audioUrl} />
+                <AudioPlayer src={data.audioUrl} autoPlay={!data.videoUrl} />
               </div>
             )}
 
