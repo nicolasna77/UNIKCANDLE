@@ -4,7 +4,6 @@ import { useEffect, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/routing";
 import { useCart } from "@/context/CartContext";
-import confetti from "canvas-confetti";
 import { useSearchParams } from "next/navigation";
 import { createOrder } from "./confirm.action";
 import { CheckCircle2, Package, ShoppingBag, Loader2, ArrowRight } from "lucide-react";
@@ -53,36 +52,6 @@ const SuccessPage = () => {
   useEffect(() => {
     handleCreateOrder();
   }, [handleCreateOrder]);
-
-  const fireConfetti = useCallback(() => {
-    const colors = ["#a786ff", "#fd8bbc", "#eca184", "#f8deb1"];
-    const end = Date.now() + 3000;
-    const frame = () => {
-      if (Date.now() > end) return;
-      confetti({
-        particleCount: 2,
-        angle: 60,
-        spread: 55,
-        startVelocity: 60,
-        origin: { x: 0, y: 0.5 },
-        colors,
-      });
-      confetti({
-        particleCount: 2,
-        angle: 120,
-        spread: 55,
-        startVelocity: 60,
-        origin: { x: 1, y: 0.5 },
-        colors,
-      });
-      requestAnimationFrame(frame);
-    };
-    frame();
-  }, []);
-
-  useEffect(() => {
-    fireConfetti();
-  }, [fireConfetti]);
 
   useEffect(() => {
     if (!hasClearedCart.current) {

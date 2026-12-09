@@ -10,7 +10,6 @@ import { Video, AlertCircle, Mic, Play, Pause, MessageCircle, Volume2, RotateCcw
 
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { ConfettiEmojiAuto } from "@/components/magicui/confettiEmojiauto";
 import Image from "next/image";
 
 const VideoPlayer = dynamic(
@@ -268,8 +267,6 @@ export default function ARPage() {
                 </div>
               )}
             </div>
-
-            <ConfettiEmojiAuto icon={data?.product.category.icon || ""} />
           </div>
 
           {/* Message vidéo / audio / vide */}
