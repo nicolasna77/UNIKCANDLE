@@ -4,7 +4,7 @@
 
 // Tailles maximales en bytes
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
-export const MAX_AUDIO_SIZE = 10 * 1024 * 1024; // 10MB
+export const MAX_AUDIO_SIZE = 50 * 1024 * 1024; // 50MB
 export const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200MB
 export const MAX_AVATAR_SIZE = 2 * 1024 * 1024; // 2MB
 

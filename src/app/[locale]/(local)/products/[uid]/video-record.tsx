@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
+import { uploadMediaFile } from "@/lib/client-upload";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/context/CartContext";
 
@@ -82,17 +83,7 @@ const VideoRecord = ({ productId, onVideoChange }: VideoRecordProps) => {
     try {
       setIsUploading(true);
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
-      const formData = new FormData();
-      formData.append("file", blob, `video-${Date.now()}.${ext}`);
-
-      const res = await fetch("/api/upload/video", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!res.ok) throw new Error("Upload échoué");
-      const data = await res.json();
-      return data.url as string;
+      return await uploadMediaFile(blob, "video", `video-${Date.now()}.${ext}`);
     } catch {
       toast.error("Erreur lors de l'envoi de la vidéo");
       return null;

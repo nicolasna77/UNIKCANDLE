@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/context/CartContext";
 import { useTranslations } from "next-intl";
+import { uploadMediaFile } from "@/lib/client-upload";
 
 interface AudioRecordProps {
   productId: string;
@@ -57,15 +58,7 @@ const AudioRecord = ({ productId, onAudioChange }: AudioRecordProps) => {
   const uploadAudio = async (blob: Blob, filename: string): Promise<string | null> => {
     try {
       setIsUploading(true);
-      const formData = new FormData();
-      formData.append("file", blob, filename);
-      const response = await fetch("/api/upload/audio", { method: "POST", body: formData });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error ?? "Upload échoué");
-      }
-      const data = await response.json();
-      return data.url;
+      return await uploadMediaFile(blob, "audio", filename);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("uploadError"));
       return null;
@@ -122,8 +115,8 @@ const AudioRecord = ({ productId, onAudioChange }: AudioRecordProps) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error("Fichier trop volumineux (max 10 Mo)");
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error("Fichier trop volumineux (max 50 Mo)");
       return;
     }
     if (!file.type.startsWith("audio/")) {
@@ -294,7 +287,7 @@ const AudioRecord = ({ productId, onAudioChange }: AudioRecordProps) => {
               <div className="text-center">
                 <p className="text-sm font-medium">Glissez ou cliquez pour importer</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  MP3, WAV, OGG, M4A, WebM — max 10 Mo
+                  MP3, WAV, OGG, M4A, WebM — max 50 Mo
                 </p>
               </div>
             </button>

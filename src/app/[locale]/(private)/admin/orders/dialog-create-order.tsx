@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { uploadMediaFile } from "@/lib/client-upload";
 import { User } from "@prisma/client";
 import { fetchAdminProducts, type ProductWithDetails } from "@/services/products";
 import { type Scent } from "@prisma/client";
@@ -187,24 +188,14 @@ export default function DialogCreateOrder() {
   const handleAudioUpload = async (index: number, file: File) => {
     setUploadingAudio({ ...uploadingAudio, [index]: true });
 
-    const uploadFormData = new FormData();
-    uploadFormData.append("file", file);
-
     try {
-      const response = await fetch("/api/upload/audio", {
-        method: "POST",
-        body: uploadFormData,
-      });
-
-      if (!response.ok) {
-        throw new Error("Erreur lors de l'upload");
-      }
-
-      const { url } = await response.json();
+      const url = await uploadMediaFile(file, "audio", file.name);
       updateItem(index, "audioUrl", url);
       toast.success("Audio téléchargé avec succès");
     } catch (error) {
-      toast.error("Erreur lors du téléchargement de l'audio");
+      toast.error("Erreur lors du téléchargement de l'audio", {
+        description: error instanceof Error ? error.message : undefined,
+      });
       console.error(error);
     } finally {
       setUploadingAudio({ ...uploadingAudio, [index]: false });

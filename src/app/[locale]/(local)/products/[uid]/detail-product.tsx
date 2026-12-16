@@ -25,6 +25,14 @@ import {
   getScentTranslation,
 } from "@/lib/product-translation";
 
+// Catégorie "Bougie prête à écouter" : le message est déjà fourni par la boutique,
+// le client n'a donc rien à enregistrer.
+const isReadyToListenCategory = (name?: string | null) => {
+  if (!name) return false;
+  const n = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return n.includes("pret") && n.includes("ecouter");
+};
+
 // Composant pour l'affichage du prix
 const PriceDisplay = ({ price }: { price: number }) => {
   if (typeof price !== "number") return null;
@@ -212,6 +220,10 @@ const DetailProduct = ({ productId }: { productId: string }) => {
     );
   }
 
+  const requiresMessage =
+    product.messageType !== "text" &&
+    !isReadyToListenCategory(product.category?.name);
+
   const handleAddToCart = () => {
     if (!product || !product.price) {
       toast.error(t("detail.priceNotAvailable"));
@@ -223,11 +235,7 @@ const DetailProduct = ({ productId }: { productId: string }) => {
       return;
     }
 
-    if (
-      product.messageType !== "text" &&
-      !currentVideoUrl &&
-      !currentAudioUrl
-    ) {
+    if (requiresMessage && !currentVideoUrl && !currentAudioUrl) {
       toast.error("Un message vidéo ou audio est obligatoire", {
         description:
           "Enregistrez ou importez un message avant d'ajouter ce produit au panier.",
@@ -309,7 +317,7 @@ const DetailProduct = ({ productId }: { productId: string }) => {
             )}
 
             {/* Message personnalisé - Vidéo, Audio ou Texte selon le type */}
-            {product.messageType === "text" ? (
+            {!requiresMessage && product.messageType !== "text" ? null : product.messageType === "text" ? (
               <TextMessage
                 productId={product.id}
                 onTextChange={setCurrentTextMessage}
@@ -396,11 +404,7 @@ const DetailProduct = ({ productId }: { productId: string }) => {
                 onClick={handleAddToCart}
                 size="lg"
                 className="flex-1"
-                disabled={
-                  product.messageType !== "text" &&
-                  !currentVideoUrl &&
-                  !currentAudioUrl
-                }
+                disabled={requiresMessage && !currentVideoUrl && !currentAudioUrl}
               >
                 <ShoppingBag className="w-5 h-5 mr-2" />
                 {t("addToCart")}
