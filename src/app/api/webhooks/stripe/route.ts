@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import prisma from "@/lib/prisma";
 import Stripe from "stripe";
-import { sendConfirmationEmail } from "@/lib/email";
+import { sendConfirmationEmail, sendNewOrderAdminEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
 import {
   createParcel,
@@ -304,6 +304,36 @@ export async function POST(req: Request) {
             emailError
           );
           // Ne pas faire échouer la commande si l'email échoue
+        }
+
+        // Prévenir la boutique de la nouvelle commande
+        try {
+          await sendNewOrderAdminEmail({
+            id: order.id,
+            total: order.total,
+            customerName: order.user?.name || session.customer_details?.name || "Client",
+            customerEmail: order.user?.email || session.customer_details?.email || "",
+            items: order.items.map((item) => ({
+              name: item.product.name,
+              scentName: item.scent.name,
+              quantity: item.quantity,
+              price: item.price,
+              message: item.videoUrl
+                ? "Message vidéo"
+                : item.audioUrl
+                  ? "Message audio"
+                  : item.textMessage
+                    ? `Texte : « ${item.textMessage} »`
+                    : "Sans message",
+              engravingText: item.engravingText,
+            })),
+            shippingAddress: order.shippingAddress,
+          });
+        } catch (emailError) {
+          logger.error(
+            "Webhook Stripe: Erreur lors de l'envoi de la notification de commande",
+            emailError
+          );
         }
 
         // Créer le colis SendCloud (hors transaction)
