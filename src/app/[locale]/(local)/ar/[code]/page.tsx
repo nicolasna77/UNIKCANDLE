@@ -25,17 +25,100 @@ const VideoPlayer = dynamic(
   }
 );
 
+/** Devine le vrai format d'un fichier audio à partir de ses premiers octets. */
+function sniffAudioType(bytes: Uint8Array): string | null {
+  const ascii = (start: number, end: number) =>
+    String.fromCharCode(...bytes.subarray(start, end));
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3)
+    return "audio/webm";
+  if (ascii(0, 4) === "RIFF") return "audio/wav";
+  if (ascii(4, 8) === "ftyp") return "audio/mp4";
+  if (ascii(0, 4) === "OggS") return "audio/ogg";
+  if (ascii(0, 3) === "ID3" || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0))
+    return "audio/mpeg";
+  return null;
+}
+
+/**
+ * Télécharge tout le fichier avant la lecture.
+ * Les anciens enregistrements sont des WebM sans index, servis comme "audio/wav" :
+ * lus en streaming, ils se coupent par moments. Une fois en mémoire avec le bon
+ * type, la lecture est continue.
+ */
+function useLocalAudio(src: string) {
+  const [localSrc, setLocalSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    setLocalSrc(null);
+
+    (async () => {
+      try {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buffer = await res.arrayBuffer();
+        const type =
+          sniffAudioType(new Uint8Array(buffer, 0, Math.min(12, buffer.byteLength))) ??
+          res.headers.get("content-type") ??
+          "audio/mpeg";
+        objectUrl = URL.createObjectURL(new Blob([buffer], { type }));
+        if (!cancelled) setLocalSrc(objectUrl);
+      } catch (err) {
+        console.error("Préchargement audio impossible, lecture en streaming:", err);
+        if (!cancelled) setLocalSrc(src);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src]);
+
+  return localSrc;
+}
+
 function AudioPlayer({ src, autoPlay = false }: { src: string; autoPlay?: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const localSrc = useLocalAudio(src);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [waitingGesture, setWaitingGesture] = useState(false);
+  const fixingDuration = useRef(false);
+  const resumeAfterFix = useRef(false);
+
+  // Les WebM enregistrés par le navigateur n'indiquent pas leur durée (Infinity).
+  // Astuce : on saute très loin pour forcer le calcul, puis on revient au début.
+  const handleLoadedMetadata = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (Number.isFinite(audio.duration)) {
+      setDuration(audio.duration);
+      return;
+    }
+    fixingDuration.current = true;
+    resumeAfterFix.current = !audio.paused;
+    audio.currentTime = 1e101;
+  };
+
+  const handleDurationChange = () => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(audio.duration)) return;
+    setDuration(audio.duration);
+    if (fixingDuration.current) {
+      fixingDuration.current = false;
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      if (resumeAfterFix.current) audio.play().catch(() => {});
+    }
+  };
 
   // Lecture automatique à l'ouverture. Si le navigateur la bloque,
   // on lance la lecture au premier toucher de l'écran.
   useEffect(() => {
-    if (!autoPlay) return;
+    if (!autoPlay || !localSrc) return;
     const audio = audioRef.current;
     if (!audio) return;
 
@@ -57,23 +140,23 @@ function AudioPlayer({ src, autoPlay = false }: { src: string; autoPlay?: boolea
     });
 
     return () => cleanupGesture?.();
-  }, [autoPlay, src]);
+  }, [autoPlay, localSrc]);
 
   const togglePlay = () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !localSrc) return;
     if (isPlaying) {
       audio.pause();
     } else {
-      audio.play();
+      audio.play().catch(() => {});
     }
   };
 
   const restart = () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !localSrc) return;
     audio.currentTime = 0;
-    audio.play();
+    audio.play().catch(() => {});
   };
 
   const formatTime = (s: number) => {
@@ -86,14 +169,25 @@ function AudioPlayer({ src, autoPlay = false }: { src: string; autoPlay?: boolea
     <div className="flex flex-col items-center gap-5 py-2">
       <audio
         ref={audioRef}
-        src={src}
+        src={localSrc ?? undefined}
         onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
-        onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime ?? 0)}
-        onLoadedMetadata={() => setDuration(audioRef.current?.duration ?? 0)}
-        preload="metadata"
+        onPause={() => !fixingDuration.current && setIsPlaying(false)}
+        onEnded={() => !fixingDuration.current && setIsPlaying(false)}
+        onTimeUpdate={() => {
+          if (fixingDuration.current) return;
+          setCurrentTime(audioRef.current?.currentTime ?? 0);
+        }}
+        onLoadedMetadata={handleLoadedMetadata}
+        onDurationChange={handleDurationChange}
+        preload="auto"
+        playsInline
       />
+
+      {!localSrc && (
+        <p className="text-sm text-muted-foreground animate-pulse">
+          Chargement du message…
+        </p>
+      )}
 
       {/* Bouton play/pause principal */}
       <button

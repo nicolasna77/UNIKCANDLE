@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/context/CartContext";
 import { useTranslations } from "next-intl";
 import { uploadMediaFile } from "@/lib/client-upload";
+import { convertToWav, extensionForMime } from "@/lib/audio-wav";
 
 interface AudioRecordProps {
   productId: string;
@@ -82,8 +83,26 @@ const AudioRecord = ({ productId, onAudioChange }: AudioRecordProps) => {
       };
 
       mediaRecorder.onstop = async () => {
-        const blob = new Blob(audioChunksRef.current, { type: "audio/wav" });
-        const url = await uploadAudio(blob, `audio-${Date.now()}.wav`);
+        // Le navigateur enregistre en WebM (Chrome) ou MP4 (Safari), pas en WAV :
+        // on garde le vrai type, puis on convertit en WAV pour une lecture fiable.
+        const recordedType = (mediaRecorder.mimeType || "audio/webm").split(";")[0];
+        const recorded = new Blob(audioChunksRef.current, { type: recordedType });
+        if (recorded.size < 1000) {
+          toast.error("Enregistrement vide, veuillez réessayer.");
+          return;
+        }
+
+        let blob: Blob = recorded;
+        let filename = `audio-${Date.now()}.${extensionForMime(recordedType)}`;
+        try {
+          setIsUploading(true);
+          blob = await convertToWav(recorded);
+          filename = `audio-${Date.now()}.wav`;
+        } catch (err) {
+          console.error("Conversion WAV impossible, envoi du fichier d'origine:", err);
+        }
+
+        const url = await uploadAudio(blob, filename);
         if (url) {
           setAudioUrl(url);
           updateItemAudio(productId, url);
