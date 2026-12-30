@@ -209,7 +209,8 @@
       "listen": "Listen",
       "delete": "Delete",
       "tip": "💡 <strong>Tip:</strong> Speak clearly and close to the microphone",
-      "recommendedDuration": "Recommended duration: 10-30 seconds"
+      "recommendedDuration": "Maximum duration: 2 minutes",
+      "maxDurationReached": "Maximum duration of 2 minutes reached, recording stopped."
     }
   },
   "orders": {

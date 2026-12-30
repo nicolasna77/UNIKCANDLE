@@ -209,7 +209,8 @@
       "listen": "Écouter",
       "delete": "Supprimer",
       "tip": "💡 <strong>Conseil :</strong> Parlez clairement et proche du microphone",
-      "recommendedDuration": "Durée recommandée : 10-30 secondes"
+      "recommendedDuration": "Durée maximale : 2 minutes",
+      "maxDurationReached": "Durée maximale de 2 minutes atteinte, enregistrement arrêté."
     }
   },
   "orders": {

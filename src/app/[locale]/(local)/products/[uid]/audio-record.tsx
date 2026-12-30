@@ -18,6 +18,9 @@ import { useTranslations } from "next-intl";
 import { uploadMediaFile } from "@/lib/client-upload";
 import { convertToWav, extensionForMime } from "@/lib/audio-wav";
 
+/** Durée maximale d'un enregistrement vocal (en secondes). */
+const MAX_RECORDING_SECONDS = 120;
+
 interface AudioRecordProps {
   productId: string;
   onAudioChange?: (audioUrl: string | undefined) => void;
@@ -129,6 +132,15 @@ const AudioRecord = ({ productId, onAudioChange }: AudioRecordProps) => {
       if (timerRef.current) clearInterval(timerRef.current);
     }
   };
+
+  // Arrêt automatique une fois la durée maximale atteinte
+  useEffect(() => {
+    if (isRecording && recordingTime >= MAX_RECORDING_SECONDS) {
+      stopRecording();
+      toast.info(t("maxDurationReached"));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRecording, recordingTime]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -274,7 +286,7 @@ const AudioRecord = ({ productId, onAudioChange }: AudioRecordProps) => {
                 <div className="inline-flex items-center gap-2 mt-1.5 bg-red-50 dark:bg-red-950/20 px-3 py-1 rounded-full">
                   <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
                   <span className="text-red-600 dark:text-red-400 font-mono text-sm font-semibold">
-                    {formatTime(recordingTime)}
+                    {formatTime(recordingTime)} / {formatTime(MAX_RECORDING_SECONDS)}
                   </span>
                 </div>
               )}
